@@ -13,9 +13,36 @@ export default function SetPasswordPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // Supabase's invite link lands here with the session already picked up from the URL
-    // hash (detectSessionInUrl is on by default) — just confirm a session actually exists.
     const supabase = supabaseBrowser();
+    const hash = window.location.hash;
+
+    if (hash) {
+      const params = new URLSearchParams(hash.slice(1));
+
+      if (params.has("error") || params.has("error_code")) {
+        setError("This invite link is invalid or has expired.");
+        return;
+      }
+
+      const accessToken = params.get("access_token");
+      const refreshToken = params.get("refresh_token");
+      if (accessToken && refreshToken) {
+        // @supabase/ssr's browser client hardcodes flowType: "pkce", which makes
+        // getSession()/detectSessionInUrl reject implicit-flow hash tokens outright — the
+        // only kind an admin-triggered invite/recovery link can ever produce, since there's
+        // no browser-side PKCE verifier for a server-initiated invite. Set the session
+        // explicitly from the hash instead of relying on auto-detection.
+        supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken }).then(({ data, error }) => {
+          window.history.replaceState(null, "", window.location.pathname);
+          setReady(!!data.session);
+          if (error || !data.session) setError("This invite link is invalid or has expired.");
+        });
+        return;
+      }
+    }
+
+    // No relevant hash (e.g. an already-authenticated user navigating here directly) —
+    // fall back to checking for an existing session.
     supabase.auth.getSession().then(({ data }) => {
       setReady(!!data.session);
       if (!data.session) setError("This invite link is invalid or has expired.");
