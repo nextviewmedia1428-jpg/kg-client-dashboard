@@ -14,7 +14,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const result = await callN8n("N8N_DELETE_OVERRIDE_URL", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: overrideId }),
+    body: JSON.stringify({ id: overrideId, team_member_id: id }),
   });
   if (!result.ok) return result.response;
   return NextResponse.json(result.data);
